@@ -57,7 +57,7 @@ main.panel-hidden .panel-toggle{left:10px}
 </style>
 </head>
 <body>
-<header><strong>RADIO AZIMUTH MAP v24</strong><span>360° азимут транспортири · харита ва спутник режими</span></header>
+<header><strong>RADIO AZIMUTH MAP v25</strong><span>360° азимут транспортири · харита ва спутник режими</span></header>
 <main id="appMain">
 <button id="panelToggle" class="panel-toggle" type="button" aria-label="Маълумот панелини яшириш/кўрсатиш" title="Панелни яшириш ёки кўрсатиш">☰</button>
 <aside>
@@ -67,8 +67,8 @@ main.panel-hidden .panel-toggle{left:10px}
       <div><label>Кенглик (Latitude)</label><input id="lat" type="text" inputmode="decimal" value="40° 46′ 32.00″ N"></div>
       <div><label>Узунлик (Longitude)</label><input id="lng" type="text" inputmode="decimal" value="72° 20′ 01.00″ E"></div>
     </div>
-    <div class="row" style="margin-top:8px"><button id="setCenter">Марказни ўрнатиш</button><button class="secondary" id="locate">GPS / жойимга қайтиш</button></div><button class="secondary" id="stopGps" type="button" style="width:100%;margin-top:7px">GPS кузатувини тўхтатиш</button>
-    <p class="small">GPS тугмасини бир марта босинг: биринчи аниқланган жой бошланғич координата бўлади. Кейинги ҳаракатингиз харитада онлайн кўрсатилади.</p><div id="gpsStatus" class="status">GPS ўчирилган.</div>
+    <div class="row" style="margin-top:8px"><button id="setCenter">Марказни ўрнатиш</button><button class="secondary" id="returnRnp" type="button">РНП га қайтиш</button></div><div class="row" style="margin-top:7px"><button class="secondary" id="locate" type="button">GPS жойимга қайтиш</button><button class="secondary" id="stopGps" type="button">GPS кузатувини тўхтатиш</button></div>
+    <p class="small">РНП координатаси алоҳида сақланади. GPS жойлашуви қизил белгида кўрсатилади; ҳаракатингиз онлайн кузатилади. Тугмалар орқали РНП ёки GPS жойингизга қайтинг.</p><div id="gpsStatus" class="status">GPS ўчирилган.</div>
   </div>
   <div class="section">
     <h2>2. Азимут чизиғи</h2>
@@ -308,15 +308,11 @@ main.panel-hidden .panel-toggle{left:10px}
    const ll=L.latLng(pos.coords.latitude,pos.coords.longitude);
    const accuracy=Math.max(5,Number(pos.coords.accuracy)||25);
    lastGpsLatLng=ll;
-   if(!gpsHasInitialFix){
-     gpsHasInitialFix=true;
-     // Биринчи GPS нуқтаси бошланғич РНП координатаси бўлади.
-     setCenter(ll,true);
-     gpsMessage('Бошланғич координата GPS орқали белгиланди. GPS ҳаракатингизни кузатмоқда.');
-   } else if(recenter){
-     // Марказий РНПни ўзгартирмасдан харитани ҳозирги GPS жойига қайта олиб борамиз.
+   if(!gpsHasInitialFix) gpsHasInitialFix=true;
+   if(recenter){
+     // GPS жойлашуви РНП координатасини ҳеч қачон ўзгартирмайди.
      map.setView(ll,Math.max(map.getZoom(),15),{animate:true});
-     gpsMessage('Харита ҳозирги GPS жойингизга қайтарилди.');
+     gpsMessage(`GPS жойингизга қайтилди · аниқлик тахминан ${Math.round(accuracy)} м.`);
    } else {
      gpsMessage(`GPS онлайн · аниқлик тахминан ${Math.round(accuracy)} м · ҳаракат кузатилмоқда.`);
    }
@@ -346,23 +342,21 @@ main.panel-hidden .panel-toggle{left:10px}
    };
    gpsMessage(messages[err.code]||`GPS хатолиги: ${err.message||'номаълум хато'}`);
  }
- $('locate').onclick=()=>{
+ function startGpsAndReturn(){
    if(!navigator.geolocation){
      gpsMessage('Браузер geolocation API ни қўлламайди.');
      return;
    }
    if(!window.isSecureContext){
-     gpsMessage('Муҳим: бу HTML content:// орқали очилган. Chrome бу манзилда GPS ни чеклаши мумкин. HTTPS манзилда очиш керак.');
+     gpsMessage('GPS учун сайт HTTPS орқали очилиши керак. GitHub Pages манзилидан фойдаланинг.');
    } else {
      gpsMessage('GPS координатаси олинмоқда…');
    }
-   // Ҳар босилганда GPS нуқтасини қайта сўрайди ва харитани ўша жойга олиб боради.
    if(gpsRequestInProgress) return;
    gpsRequestInProgress=true;
    navigator.geolocation.getCurrentPosition(pos=>{
      gpsRequestInProgress=false;
      showGpsPosition(pos,true);
-     // GPS кузатуви ҳали ишламаётган бўлса, ҳаракатни узлуксиз кузатишни бошлаймиз.
      if(gpsWatchId===null){
        gpsWatchId=navigator.geolocation.watchPosition(p=>showGpsPosition(p,false),gpsError,
          {enableHighAccuracy:true,maximumAge:1000,timeout:30000});
@@ -371,6 +365,15 @@ main.panel-hidden .panel-toggle{left:10px}
      gpsRequestInProgress=false;
      gpsError(err);
    },{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+ }
+ $('locate').onclick=startGpsAndReturn;
+ $('returnRnp').onclick=()=>{
+   if(!center){
+     gpsMessage('Аввал РНП координатасини киритиб, «Марказни ўрнатиш» тугмасини босинг.');
+     return;
+   }
+   map.setView(center,Math.max(map.getZoom(),15),{animate:true});
+   gpsMessage('Харита бошланғич РНП координатасига қайтарилди.');
  };
  $('stopGps').onclick=()=>stopGps();
  $('addBearing').onclick=addBearing;
