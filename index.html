@@ -8,14 +8,14 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<title>Radio Azimuth Map</title>
+<title>Radio Azimuth Map — v39</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
 :root{--bg:#f4f6f8;--panel:#fff;--ink:#17212b;--muted:#637181;--accent:#1769aa;--line:#e1e6eb}
 *{box-sizing:border-box} body{margin:0;font:14px/1.4 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg)}
 header{height:auto;min-height:58px;background:#122638;color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header strong{font-size:18px;letter-spacing:.3px} header span{color:#c8d5df;font-size:12px}
-main{display:grid;grid-template-columns:330px minmax(0,1fr);height:calc(100vh - 58px);min-height:420px;position:relative;overflow:hidden} main.panel-hidden{grid-template-columns:minmax(0,1fr)} main.panel-hidden aside{display:none} 
+header{display:none !important} main{display:grid;grid-template-columns:330px minmax(0,1fr);height:100vh;height:100dvh;min-height:420px;position:relative;overflow:hidden} main.panel-hidden{grid-template-columns:minmax(0,1fr)} main.panel-hidden aside{display:none} 
 aside{background:var(--panel);padding:16px;border-right:1px solid var(--line);overflow:auto}
 #map{height:100%;width:100%;min-height:420px;min-width:0;background:#dce5e9;z-index:1;grid-column:2;grid-row:1} main.panel-hidden #map{grid-column:1;grid-row:1}
 h2{font-size:14px;margin:0 0 10px} .section{padding-bottom:15px;margin-bottom:15px;border-bottom:1px solid var(--line)}
