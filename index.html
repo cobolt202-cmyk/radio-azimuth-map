@@ -2,8 +2,13 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Radio Azimuth Map — v36</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#122638">
+<meta name="description" content="Radio Azimuth Map — radio monitoring and azimuth mapping">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>Radio Azimuth Map</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
 :root{--bg:#f4f6f8;--panel:#fff;--ink:#17212b;--muted:#637181;--accent:#1769aa;--line:#e1e6eb}
@@ -740,6 +745,14 @@ aside .hint, aside p.small { display:none !important; }
  setTimeout(()=>map.invalidateSize(true),300);
  window.addEventListener('resize',()=>map.invalidateSize());
 })();
+</script>
+
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(err => console.warn('PWA registration:', err));
+  });
+}
 </script>
 </body>
 </html>
