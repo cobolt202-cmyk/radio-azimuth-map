@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Radio Azimuth Map — v24</title>
+<title>Radio Azimuth Map — v31</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
 :root{--bg:#f4f6f8;--panel:#fff;--ink:#17212b;--muted:#637181;--accent:#1769aa;--line:#e1e6eb}
@@ -20,7 +20,12 @@ input,select,button{font:inherit} input,select{width:100%;padding:9px 10px;borde
 button{border:0;border-radius:7px;padding:9px 11px;background:var(--accent);color:white;cursor:pointer;font-weight:600}
 button.secondary{background:#e9eef3;color:#233545}button.danger{background:#a83b3b}button:hover{filter:brightness(.96)}
 .small{font-size:11px;color:var(--muted)} .hint{background:#f0f6fb;border:1px solid #d7e7f4;padding:9px;border-radius:7px;color:#35536d;font-size:12px}
-#bearingList{display:flex;flex-direction:column;gap:7px;margin-top:9px}\n#txList{display:flex;flex-direction:column;gap:7px;margin-top:9px}\n.tx-item{border:1px solid var(--line);border-left:5px solid #d62828;border-radius:7px;padding:8px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}\n.tx-item .tx-meta{min-width:0;overflow-wrap:anywhere}.tx-item button{padding:5px 8px;font-size:11px;flex:none}\n.tx-pin{background:#d62828;border:2px solid white;border-radius:50% 50% 50% 0;width:22px;height:22px;transform:rotate(-45deg);box-shadow:0 1px 4px #0006}\n.tx-pin:after{content:'';display:block;background:white;border-radius:50%;width:6px;height:6px;margin:6px auto}
+#bearingList{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+#txList{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+.tx-item{border:1px solid var(--line);border-left:5px solid #d62828;border-radius:7px;padding:8px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.tx-item .tx-meta{min-width:0;overflow-wrap:anywhere}.tx-item button{padding:5px 8px;font-size:11px;flex:none}
+.tx-pin{background:#d62828;border:2px solid white;border-radius:50% 50% 50% 0;width:22px;height:22px;transform:rotate(-45deg);box-shadow:0 1px 4px #0006}
+.tx-pin:after{content:'';display:block;background:white;border-radius:50%;width:6px;height:6px;margin:6px auto}
 
 /* GPS учун қизил, нур таратаётгандек импульсли белги */
 .gps-pulse-icon{width:54px;height:54px;position:relative}
@@ -32,6 +37,10 @@ button.secondary{background:#e9eef3;color:#233545}button.danger{background:#a83b
 @keyframes gps-blink{0%,100%{opacity:1;filter:brightness(1.25)}50%{opacity:.55;filter:brightness(.8)}}
 @media(prefers-reduced-motion:reduce){.gps-pulse-icon .gps-wave,.gps-pulse-icon .gps-core{animation:none}}
 
+.azimuth-handle{width:30px;height:30px;position:relative;filter:drop-shadow(0 1px 2px #0008)}
+.azimuth-handle:before{content:"";position:absolute;left:7px;top:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:24px solid #e3342f}
+.azimuth-handle:after{content:"";position:absolute;left:10px;top:17px;width:8px;height:8px;border-radius:50%;background:#fff;border:2px solid #8f1717}
+.azimuth-origin{width:16px;height:16px;border:3px solid #fff;border-radius:50%;background:#e3342f;box-shadow:0 0 0 2px #8f1717,0 1px 5px #0008}
 .bearing{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:7px;padding:7px 9px}
 .bearing b{font-variant-numeric:tabular-nums}.bearing button{padding:4px 7px;font-size:11px}
 .status{font-size:12px;color:var(--muted);margin-top:7px;min-height:17px}
@@ -57,18 +66,21 @@ main.panel-hidden .panel-toggle{left:10px}
 </style>
 </head>
 <body>
-<header><strong>RADIO AZIMUTH MAP v26</strong><span>360° азимут транспортири · харита ва спутник режими</span></header>
+<header><strong>RADIO AZIMUTH MAP v31</strong><span>360° азимут транспортири · харита ва спутник режими</span></header>
 <main id="appMain">
 <button id="panelToggle" class="panel-toggle" type="button" aria-label="Маълумот панелини яшириш/кўрсатиш" title="Панелни яшириш ёки кўрсатиш">☰</button>
 <aside>
   <div class="section">
-    <h2>1. РКП — радио назорат пункти</h2>
+    <h2>1. Жойлашув</h2>
     <div class="row">
-      <div><label>Кенглик (Latitude)</label><input id="lat" type="text" inputmode="decimal" value="40° 46′ 32.00″ N"></div>
-      <div><label>Узунлик (Longitude)</label><input id="lng" type="text" inputmode="decimal" value="72° 20′ 01.00″ E"></div>
+      <button id="setCenter" type="button">РКП</button>
+      <button class="secondary" id="locate" type="button">Моё местоположение</button>
     </div>
-    <div class="row" style="margin-top:8px"><button id="setCenter">РКП ни кўрсатиш</button><button class="secondary" id="returnRnp" type="button">РКП га қайтиш</button></div><div class="row" style="margin-top:7px"><button class="secondary" id="locate" type="button">GPS жойимга қайтиш</button><button class="secondary" id="stopGps" type="button">GPS кузатувини тўхтатиш</button></div>
-    <p class="small">РКП координатаси алоҳида сақланади. GPS жойлашуви қизил белгида кўрсатилади; ҳаракатингиз онлайн кузатилади. Тугмалар орқали РНП ёки GPS жойингизга қайтинг.</p><div id="gpsStatus" class="status">GPS ўчирилган.</div>
+    <p class="small">«РКП» тугмаси белгиланган РКП координатасига қайтаради. «Моё местоположение» GPS орқали турган жойингизни белгилайди. Транспортир ва азимут чизиқлари танланган нуқта билан бирга кўчади.</p>
+    <div id="gpsStatus" class="status">GPS ўчирилган.</div>
+    <div class="status" id="rkpRelativeBearing" style="margin-top:8px">
+      РКПга нисбатан йўналиш: GPS координатаси кутилмоқда.
+    </div>
   </div>
   <div class="section">
     <h2>2. Азимут чизиғи</h2>
@@ -82,29 +94,50 @@ main.panel-hidden .panel-toggle{left:10px}
     <div id="bearingList"></div>
   </div>
 
-  <div class="section" id="transmitterSection">
-    <h2>3. Аниқланган узатгичлар</h2>
-    <label>Узатгич номи ёки рақами</label>
-    <input id="txName" type="text" maxlength="80" placeholder="Масалан: TX-01 ёки Радиостанция">
+  <div class="section" id="scannerSection">
+    <h2>3. РКП азимут сканери</h2>
+    <div class="hint">Қизил стрелкани харитада ушлаб, исталган томонга буринг. Стрелка доимо РКПдан бошланади ва танланган азимутни кўрсатади.</div>
+    <label>Азимут: <b id="scannerAzText">0°</b></label>
+    <input id="scannerAzSlider" type="range" min="0" max="359" step="1" value="0">
     <div class="row">
-      <div><label>Частота (MHz), ихтиёрий</label><input id="txFreq" type="number" min="0" step="any" placeholder="145.500"></div>
+      <div><label>Градус</label><input id="scannerAzNumber" type="number" min="0" max="359" step="1" value="0"></div>
+      <div><label>Чизиқ узунлиги (км)</label><input id="scannerLength" type="number" min="1" max="500" step="1" value="100"></div>
+    </div>
+    <div class="row" style="margin-top:8px"><button id="scannerNorth" class="secondary" type="button">0° Шимол</button><button id="scannerClear" class="secondary" type="button">Стрелкани яшириш</button></div>
+    <div id="scannerInfo" class="status">Стрелка РКП координатасидан бошланади. Стрелка учини судраб бурчакни ўзгартиринг.</div>
+  </div>
+
+  <div class="section" id="transmitterSection">
+    <h2>4. Аниқланган НДПлар</h2>
+    <label>Номланиши ёки рақами</label>
+    <input id="txName" type="text" maxlength="80" placeholder="Масалан: НДП-01 ёки Радиостанция">
+    <div class="row">
+      <div><label>Частота (MHz)</label><input id="txFreq" type="number" min="0" step="any" placeholder="145.500"></div>
       <div><label>Белги ранги</label><select id="txColor"><option value="#d62828">Қизил</option><option value="#1769aa">Кўк</option><option value="#16834a">Яшил</option><option value="#8b42a8">Бинафша</option><option value="#e07b00">Тўқ сариқ</option></select></div>
     </div>
-    <label>Изоҳ / қўшимча маълумот</label>
-    <input id="txNote" type="text" maxlength="240" placeholder="Масалан: объект номи, манзил, кузатув вақти...">
-    <button id="placeTx" type="button" style="width:100%;margin-top:9px">Харитада узатгич жойини белгилаш</button>
-    <div class="status" id="txStatus">Маълумотларни киритинг ва тугмани босиб, харитада узатгич жойини танланг.</div>
+    <label>НДП ҳақида маълумот / изоҳ</label>
+    <input id="txNote" type="text" maxlength="240" placeholder="Объект тури, манзил, кузатув вақти, қўшимча маълумот...">
+    <div class="row">
+      <div><label>Кенглик (ихтиёрий)</label><input id="txLat" type="text" inputmode="decimal" placeholder="40.781234"></div>
+      <div><label>Узунлик (ихтиёрий)</label><input id="txLng" type="text" inputmode="decimal" placeholder="72.348567"></div>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <button id="placeTx" type="button">Картадан нуқта танлаш</button>
+      <button id="saveTxCoords" class="secondary" type="button">Координата бўйича сақлаш</button>
+    </div>
+    <button id="toggleTx" class="secondary" type="button" style="width:100%;margin-top:8px">Найденные НДП: кўрсатилган</button>
+    <div class="status" id="txStatus">Маълумотларни киритинг. Координатани қўлда ёзинг ёки харитадан нуқта танланг.</div>
     <div id="txList"></div>
   </div>
 
   <div class="section">
-    <h2>4. Транспортир</h2>
+    <h2>5. Транспортир</h2>
     <label>Кўриниш</label>
     <select id="protractorMode"><option value="show">360° транспортирни кўрсатиш</option><option value="hide">Транспортирни яшириш</option></select>
     <label>Шкала</label><input value="Ҳар 1° белги · ҳар 5° рақам" disabled>
     <div class="row" style="margin-top:9px"><button class="secondary" id="clearBearings">Азимутларни тозалаш</button><button class="danger" id="clearAll">Ҳаммасини тозалаш</button></div>
   </div>
-  <div class="hint"><b>Ишлаш тартиби:</b> харитадан марказни танланг ёки координатани киритинг. Азимутни ёзиб, «Азимутни қўшиш»ни босинг. 0° — шимол, 90° — шарқ, 180° — жануб, 270° — ғарб.</div>
+  <div class="hint"><b>Ишлаш тартиби:</b> «РКП» ёки «Моё местоположение» тугмасидан фойдаланинг. Азимутни ёзиб, «Азимутни қўшиш»ни босинг. 0° — шимол, 90° — шарқ, 180° — жануб, 270° — ғарб.</div>
   <p class="small">Эслатма: харита қатламлари интернет орқали юкланади. Спутник қатлами Esri World Imagery хизматидан фойдаланади.</p>
 </aside>
 <div id="map"></div>
@@ -134,9 +167,11 @@ main.panel-hidden .panel-toggle{left:10px}
  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri'});
  osm.addTo(map);
  L.control.layers({'Оддий харита':osm,'Спутник':satellite},null,{collapsed:true,position:'bottomright'}).addTo(map);
- const RKP_COORDINATES = L.latLng(40.775555556,72.333611111);\n let center = RKP_COORDINATES, centerMarker=null, protractor=null, bearingLayers=[];
- let transmitters=[], transmitterMarkers=[], placingTransmitter=false;
+ const RKP_COORDINATES = L.latLng(40.775555556,72.333611111);
+ let center = RKP_COORDINATES, centerMarker=null, protractor=null, bearingLayers=[];
+ let transmitters=[], transmitterMarkers=[], placingTransmitter=false, transmittersVisible=true;
  const TX_STORAGE_KEY='radioAzimuthMap.transmitters.v1';
+ const TX_VISIBLE_KEY='radioAzimuthMap.transmittersVisible.v1';
  function saveTransmitters(){
    try{localStorage.setItem(TX_STORAGE_KEY,JSON.stringify(transmitters));}
    catch(e){$('txStatus').textContent='Браузер маълумотни сақлашга рухсат бермади. Бу сессияда белгилар харитада қолади.';}
@@ -153,7 +188,7 @@ main.panel-hidden .panel-toggle{left:10px}
      meta.append(title,details);
      const actions=document.createElement('div');actions.style.display='flex';actions.style.flexDirection='column';actions.style.gap='5px';
      const show=document.createElement('button');show.className='secondary';show.textContent='Кўриш';
-     show.onclick=()=>{map.setView([tx.lat,tx.lng],Math.max(map.getZoom(),15));transmitterMarkers[index]?.openPopup();};
+     show.onclick=()=>{map.setView([tx.lat,tx.lng],Math.max(map.getZoom(),15));if(transmittersVisible) transmitterMarkers[index]?.openPopup(); else $('txStatus').textContent='Аввал НДП белгиларини кўрсатинг.';};
      const del=document.createElement('button');del.className='danger';del.textContent='Ўчириш';
      del.onclick=()=>{if(transmitterMarkers[index])map.removeLayer(transmitterMarkers[index]);transmitters.splice(index,1);transmitterMarkers.splice(index,1);renderTransmitters();saveTransmitters();};
      actions.append(show,del);item.append(meta,actions);$('txList').append(item);
@@ -163,12 +198,13 @@ main.panel-hidden .panel-toggle{left:10px}
    const name=$('txName').value.trim() || `TX-${String(transmitters.length+1).padStart(2,'0')}`;
    const freq=$('txFreq').value.trim(), note=$('txNote').value.trim(), color=$('txColor').value;
    const tx={name,freq,note,color,lat:ll.lat,lng:ll.lng};
+   $('txLat').value=ll.lat.toFixed(6); $('txLng').value=ll.lng.toFixed(6);
    transmitters.push(tx);
-   const marker=L.marker(ll,{zIndexOffset:1000,riseOnHover:true}).addTo(map);
+   const marker=L.marker(ll,{zIndexOffset:1000,riseOnHover:true,icon:L.divIcon({className:'',html:`<div class=\"tx-pin\" style=\"background:${color}\"></div>`,iconSize:[26,26],iconAnchor:[13,24]})}); if(transmittersVisible) marker.addTo(map);
    const popup=document.createElement('div');
    const heading=document.createElement('b');heading.textContent=name;popup.append(heading);
    if(freq){const f=document.createElement('div');f.textContent=`Частота: ${freq} MHz`;popup.append(f);}
-   if(note){const n=document.createElement('div');n.textContent=note;popup.append(n);}
+   if(note){const n=document.createElement('div');n.textContent=`Маълумот: ${note}`;popup.append(n);}
    const coords=document.createElement('div');coords.className='small';coords.textContent=`${toDMS(ll.lat,true)} · ${toDMS(ll.lng,false)}`;popup.append(coords);
    marker.bindPopup(popup);
    transmitterMarkers.push(marker);
@@ -183,11 +219,11 @@ main.panel-hidden .panel-toggle{left:10px}
        if(!tx||!Number.isFinite(Number(tx.lat))||!Number.isFinite(Number(tx.lng)))return;
        transmitters.push({...tx,lat:Number(tx.lat),lng:Number(tx.lng)});
        const ll=L.latLng(Number(tx.lat),Number(tx.lng));
-       const marker=L.marker(ll,{zIndexOffset:1000,riseOnHover:true}).addTo(map);
+       const marker=L.marker(ll,{zIndexOffset:1000,riseOnHover:true,icon:L.divIcon({className:'',html:`<div class=\"tx-pin\" style=\"background:${tx.color||'#d62828'}\"></div>`,iconSize:[26,26],iconAnchor:[13,24]})}); if(transmittersVisible) marker.addTo(map);
        const popup=document.createElement('div');
        const h=document.createElement('b');h.textContent=tx.name||'Узатгич';popup.append(h);
        if(tx.freq){const f=document.createElement('div');f.textContent=`Частота: ${tx.freq} MHz`;popup.append(f);}
-       if(tx.note){const n=document.createElement('div');n.textContent=tx.note;popup.append(n);}
+       if(tx.note){const n=document.createElement('div');n.textContent=`Маълумот: ${tx.note}`;popup.append(n);}
        const c=document.createElement('div');c.className='small';c.textContent=`${toDMS(ll.lat,true)} · ${toDMS(ll.lng,false)}`;popup.append(c);
        marker.bindPopup(popup);transmitterMarkers.push(marker);
      });
@@ -202,6 +238,49 @@ main.panel-hidden .panel-toggle{left:10px}
    const λ2=λ1+Math.atan2(Math.sin(θ)*Math.sin(δ)*Math.cos(φ1),Math.cos(δ)-Math.sin(φ1)*Math.sin(φ2));
    return L.latLng(deg(φ2),((deg(λ2)+540)%360)-180);
  }
+ // РКПдан бошланадиган интерактив азимут стрелкаси.
+ const scannerState={az:0,length:100,visible:true,line:null,head:null,handle:null,origin:null};
+ function scannerEnd(){return destination(RKP_COORDINATES,scannerState.az,scannerState.length);}
+ function scannerSetAz(value,fromDrag=false){
+   let az=Math.round(Number(value)); if(!Number.isFinite(az))return;
+   az=((az%360)+360)%360; scannerState.az=az;
+   $('scannerAzSlider').value=String(az); $('scannerAzNumber').value=String(az); $('scannerAzText').textContent=az+'°';
+   scannerDraw();
+ }
+ function scannerDraw(){
+   const end=scannerEnd();
+   if(scannerState.line)map.removeLayer(scannerState.line);
+   if(scannerState.head)map.removeLayer(scannerState.head);
+   if(scannerState.handle)map.removeLayer(scannerState.handle);
+   if(scannerState.origin)map.removeLayer(scannerState.origin);
+   if(!scannerState.visible){$('scannerInfo').textContent=`Стрелка яширилган · охирги азимут ${scannerState.az}°`;return;}
+   scannerState.line=L.polyline([RKP_COORDINATES,end],{color:'#e3342f',weight:4,opacity:.95,dashArray:'10 5'}).addTo(map);
+   // Уч қисми харитада кўринадиган, бурилишга қулай нишон.
+   scannerState.handle=L.marker(end,{draggable:true,zIndexOffset:1800,icon:L.divIcon({className:'',html:`<div class="azimuth-handle" style="transform:rotate(${scannerState.az}deg)"></div>`,iconSize:[30,30],iconAnchor:[15,15]})}).addTo(map);
+   scannerState.handle.bindTooltip(`РКП азимути: ${scannerState.az}° · судраб буринг`,{direction:'top'});
+   scannerState.handle.on('drag',e=>{
+     const ll=e.target.getLatLng();
+     scannerState.az=Math.round(bearingFromRkpTo(ll))%360;
+     $('scannerAzSlider').value=String(scannerState.az);
+     $('scannerAzNumber').value=String(scannerState.az);
+     $('scannerAzText').textContent=scannerState.az+'°';
+     scannerState.line.setLatLngs([RKP_COORDINATES,ll]);
+     $('scannerInfo').textContent=`РКПдан ${scannerState.length} км · Азимут ${scannerState.az}° · ${directionName(scannerState.az)}`;
+   });
+   scannerState.handle.on('dragend',()=>scannerDraw());
+   scannerState.origin=L.marker(RKP_COORDINATES,{interactive:false,zIndexOffset:1900,icon:L.divIcon({className:'',html:'<div class="azimuth-origin"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(map);
+   $('scannerInfo').textContent=`РКПдан ${scannerState.length} км · Азимут ${scannerState.az}° · ${directionName(scannerState.az)}`;
+ }
+ $('scannerAzSlider').addEventListener('input',e=>scannerSetAz(e.target.value));
+ $('scannerAzNumber').addEventListener('change',e=>{
+   const n=Number(e.target.value); if(!Number.isInteger(n)||n<0||n>359){$('scannerInfo').textContent='Азимут 0° дан 359° гача бўлиши керак.';e.target.value=String(scannerState.az);return;} scannerSetAz(n);
+ });
+ $('scannerLength').addEventListener('change',e=>{
+   const n=Number(e.target.value);if(!Number.isFinite(n)||n<1||n>500){e.target.value=String(scannerState.length);$('scannerInfo').textContent='Чизиқ узунлиги 1–500 км оралиғида бўлиши керак.';return;}scannerState.length=n;scannerDraw();
+ });
+ $('scannerNorth').onclick=()=>scannerSetAz(0);
+ $('scannerClear').onclick=()=>{scannerState.visible=!scannerState.visible;$('scannerClear').textContent=scannerState.visible?'Стрелкани яшириш':'Стрелкани кўрсатиш';scannerDraw();};
+
  function toDMS(value, latitude){
    const hemi = latitude ? (value < 0 ? 'S' : 'N') : (value < 0 ? 'W' : 'E');
    const abs = Math.abs(value);
@@ -233,7 +312,7 @@ main.panel-hidden .panel-toggle{left:10px}
    return result;
  }
  function setCenter(ll,zoom=true){
-   center=ll; $('lat').value=toDMS(ll.lat,true); $('lng').value=toDMS(ll.lng,false);
+   center=ll;
    if(!centerMarker) centerMarker=L.marker(ll,{draggable:true}).addTo(map).bindTooltip('РКП — радио назорат пункти');
    else centerMarker.setLatLng(ll);
    centerMarker.off('dragend').on('dragend',e=>setCenter(e.target.getLatLng(),false));
@@ -298,20 +377,45 @@ main.panel-hidden .panel-toggle{left:10px}
    $('status').textContent='РКП белгиланган координатада кўрсатилди.';
  };
 
- let gpsWatchId=null, gpsMarker=null, gpsAccuracy=null, gpsHasInitialFix=false;
+ let gpsWatchId=null, gpsMarker=null, gpsAccuracy=null, gpsHasInitialFix=false, followGps=false;
  let lastGpsLatLng=null, gpsRequestInProgress=false;
  function gpsMessage(message){ $('gpsStatus').textContent=message; }
+ function bearingFromRkpTo(point){
+   const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+   const lat1=rad(RKP_COORDINATES.lat), lat2=rad(point.lat);
+   const dLon=rad(point.lng-RKP_COORDINATES.lng);
+   const y=Math.sin(dLon)*Math.cos(lat2);
+   const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+   return (deg(Math.atan2(y,x))+360)%360;
+ }
+ function distanceFromRkp(point){
+   const rad=d=>d*Math.PI/180, R=6371;
+   const dLat=rad(point.lat-RKP_COORDINATES.lat), dLon=rad(point.lng-RKP_COORDINATES.lng);
+   const a=Math.sin(dLat/2)**2+Math.cos(rad(RKP_COORDINATES.lat))*Math.cos(rad(point.lat))*Math.sin(dLon/2)**2;
+   return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+ }
+ function directionName(deg){
+   return ['шимол','шимол-шарқ','шарқ','жануби-шарқ','жануб','жануби-ғарб','ғарб','шимоли-ғарб'][Math.round(deg/45)%8];
+ }
+ function updateRkpRelativeBearing(point,accuracy){
+   const az=bearingFromRkpTo(point), km=distanceFromRkp(point);
+   $('rkpRelativeBearing').innerHTML=`<b>РКПдан сизгача азимут: ${az.toFixed(1)}°</b><br>Йўналиш: ${directionName(az)} · Масофа: ${km.toFixed(2)} км${Number.isFinite(accuracy)?` · GPS аниқлиги: ±${Math.round(accuracy)} м`:''}`;
+ }
  function showGpsPosition(pos, recenter=false){
    const ll=L.latLng(pos.coords.latitude,pos.coords.longitude);
    const accuracy=Math.max(5,Number(pos.coords.accuracy)||25);
    lastGpsLatLng=ll;
+   updateRkpRelativeBearing(ll,accuracy);
    if(!gpsHasInitialFix) gpsHasInitialFix=true;
+   if(followGps){
+     // GPS режимида транспортир маркази ва азимутлар GPS билан бирга кўчади.
+     setCenter(ll,false);
+   }
    if(recenter){
-     // GPS жойлашуви РКП координатасини ҳеч қачон ўзгартирмайди.
      map.setView(ll,Math.max(map.getZoom(),15),{animate:true});
-     gpsMessage(`GPS жойингизга қайтилди · аниқлик тахминан ${Math.round(accuracy)} м.`);
+     gpsMessage(`Жойлашув аниқланди · аниқлик тахминан ${Math.round(accuracy)} м.`);
    } else {
-     gpsMessage(`GPS онлайн · аниқлик тахминан ${Math.round(accuracy)} м · ҳаракат кузатилмоқда.`);
+     gpsMessage(`GPS онлайн · аниқлик тахминан ${Math.round(accuracy)} м · транспортир жойлашув билан бирга янгиланмоқда.`);
    }
    if(!gpsMarker){
      gpsMarker=L.marker(ll,{icon:L.divIcon({
@@ -340,6 +444,7 @@ main.panel-hidden .panel-toggle{left:10px}
    gpsMessage(messages[err.code]||`GPS хатолиги: ${err.message||'номаълум хато'}`);
  }
  function startGpsAndReturn(){
+   followGps=true;
    if(!navigator.geolocation){
      gpsMessage('Браузер geolocation API ни қўлламайди.');
      return;
@@ -360,25 +465,42 @@ main.panel-hidden .panel-toggle{left:10px}
      }
    },err=>{
      gpsRequestInProgress=false;
+     followGps=false;
      gpsError(err);
    },{enableHighAccuracy:true,maximumAge:0,timeout:30000});
  }
  $('locate').onclick=startGpsAndReturn;
- $('returnRnp').onclick=()=>{
-   if(!center){
-     gpsMessage('Аввал РКП координатасини киритиб, «Марказни ўрнатиш» тугмасини босинг.');
-     return;
-   }
-   map.setView(center,Math.max(map.getZoom(),15),{animate:true});
-   gpsMessage('Харита бошланғич РКП координатасига қайтарилди.');
+ $('setCenter').onclick=()=>{
+   followGps=false;
+   stopGps('РКП режими танланди.');
+   setCenter(RKP_COORDINATES,true);
+   gpsMessage('РКП координатасига қайтилди. Транспортир РКП марказига ўтди.');
  };
- $('stopGps').onclick=()=>stopGps();
+ $('saveTxCoords').onclick=()=>{
+   const lat=Number(String($('txLat').value).trim().replace(',','.'));
+   const lng=Number(String($('txLng').value).trim().replace(',','.'));
+   if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
+     $('txStatus').textContent='Координата нотўғри. Масалан: 40.781234 ва 72.348567'; return;
+   }
+   addTransmitterAt(L.latLng(lat,lng));
+   $('txStatus').textContent='Ном ва маълумотлар билан НДП координата бўйича сақланди.';
+ };
+ function updateTxVisibility(){
+   transmitterMarkers.forEach(marker=>{
+     if(transmittersVisible){if(!map.hasLayer(marker)) marker.addTo(map);}
+     else if(map.hasLayer(marker)) map.removeLayer(marker);
+   });
+   $('toggleTx').textContent=transmittersVisible?'Найденные НДП: кўрсатилган':'Найденные НДП: яширилган';
+   try{localStorage.setItem(TX_VISIBLE_KEY,transmittersVisible?'1':'0');}catch(e){}
+ }
+ $('toggleTx').onclick=()=>{transmittersVisible=!transmittersVisible;updateTxVisibility();};
+ try{transmittersVisible=localStorage.getItem(TX_VISIBLE_KEY)!=='0';}catch(e){}
  $('addBearing').onclick=addBearing;
  $('placeTx').onclick=()=>{
    if(placingTransmitter){
      placingTransmitter=false;
      $('map').style.cursor='';
-     $('placeTx').textContent='Харитада узатгич жойини белгилаш';
+     $('placeTx').textContent='Картадан нуқта танлаш';
      $('txStatus').textContent='Белгилаш бекор қилинди.';
      return;
    }
@@ -397,16 +519,18 @@ main.panel-hidden .panel-toggle{left:10px}
    if(placingTransmitter){
      placingTransmitter=false;
      $('map').style.cursor='';
-     $('placeTx').textContent='Харитада узатгич жойини белгилаш';
+     $('placeTx').textContent='Картадан нуқта танлаш';
      addTransmitterAt(e.latlng);
-     $('txStatus').textContent='Узатгич нуқтаси РНП каби кўк маркер билан харитага қўйилди: '+toDMS(e.latlng.lat,true)+' · '+toDMS(e.latlng.lng,false);
+     $('txStatus').textContent='НДП нуқтаси харитага сақланди: '+toDMS(e.latlng.lat,true)+' · '+toDMS(e.latlng.lng,false);
      if(transmitterMarkers.length) transmitterMarkers[transmitterMarkers.length-1].openPopup();
    } else {
      setCenter(e.latlng,false);
    }
  });
  setCenter(center,false);
+ scannerDraw();
  loadTransmitters();
+ updateTxVisibility();
  // Локал HTML файл Android/Windows браузерида очилганда харита ўлчамини қайта ҳисоблаш.
  setTimeout(()=>map.invalidateSize(true),300);
  window.addEventListener('resize',()=>map.invalidateSize());
