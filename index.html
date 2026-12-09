@@ -57,18 +57,18 @@ main.panel-hidden .panel-toggle{left:10px}
 </style>
 </head>
 <body>
-<header><strong>RADIO AZIMUTH MAP v25</strong><span>360° азимут транспортири · харита ва спутник режими</span></header>
+<header><strong>RADIO AZIMUTH MAP v26</strong><span>360° азимут транспортири · харита ва спутник режими</span></header>
 <main id="appMain">
 <button id="panelToggle" class="panel-toggle" type="button" aria-label="Маълумот панелини яшириш/кўрсатиш" title="Панелни яшириш ёки кўрсатиш">☰</button>
 <aside>
   <div class="section">
-    <h2>1. Марказий нуқта</h2>
+    <h2>1. РКП — радио назорат пункти</h2>
     <div class="row">
       <div><label>Кенглик (Latitude)</label><input id="lat" type="text" inputmode="decimal" value="40° 46′ 32.00″ N"></div>
       <div><label>Узунлик (Longitude)</label><input id="lng" type="text" inputmode="decimal" value="72° 20′ 01.00″ E"></div>
     </div>
-    <div class="row" style="margin-top:8px"><button id="setCenter">Марказни ўрнатиш</button><button class="secondary" id="returnRnp" type="button">РНП га қайтиш</button></div><div class="row" style="margin-top:7px"><button class="secondary" id="locate" type="button">GPS жойимга қайтиш</button><button class="secondary" id="stopGps" type="button">GPS кузатувини тўхтатиш</button></div>
-    <p class="small">РНП координатаси алоҳида сақланади. GPS жойлашуви қизил белгида кўрсатилади; ҳаракатингиз онлайн кузатилади. Тугмалар орқали РНП ёки GPS жойингизга қайтинг.</p><div id="gpsStatus" class="status">GPS ўчирилган.</div>
+    <div class="row" style="margin-top:8px"><button id="setCenter">РКП ни кўрсатиш</button><button class="secondary" id="returnRnp" type="button">РКП га қайтиш</button></div><div class="row" style="margin-top:7px"><button class="secondary" id="locate" type="button">GPS жойимга қайтиш</button><button class="secondary" id="stopGps" type="button">GPS кузатувини тўхтатиш</button></div>
+    <p class="small">РКП координатаси алоҳида сақланади. GPS жойлашуви қизил белгида кўрсатилади; ҳаракатингиз онлайн кузатилади. Тугмалар орқали РНП ёки GPS жойингизга қайтинг.</p><div id="gpsStatus" class="status">GPS ўчирилган.</div>
   </div>
   <div class="section">
     <h2>2. Азимут чизиғи</h2>
@@ -134,7 +134,7 @@ main.panel-hidden .panel-toggle{left:10px}
  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri'});
  osm.addTo(map);
  L.control.layers({'Оддий харита':osm,'Спутник':satellite},null,{collapsed:true,position:'bottomright'}).addTo(map);
- let center = L.latLng(40.775555556,72.333611111), centerMarker=null, protractor=null, bearingLayers=[];
+ const RKP_COORDINATES = L.latLng(40.775555556,72.333611111);\n let center = RKP_COORDINATES, centerMarker=null, protractor=null, bearingLayers=[];
  let transmitters=[], transmitterMarkers=[], placingTransmitter=false;
  const TX_STORAGE_KEY='radioAzimuthMap.transmitters.v1';
  function saveTransmitters(){
@@ -234,7 +234,7 @@ main.panel-hidden .panel-toggle{left:10px}
  }
  function setCenter(ll,zoom=true){
    center=ll; $('lat').value=toDMS(ll.lat,true); $('lng').value=toDMS(ll.lng,false);
-   if(!centerMarker) centerMarker=L.marker(ll,{draggable:true}).addTo(map).bindTooltip('Марказий нуқта');
+   if(!centerMarker) centerMarker=L.marker(ll,{draggable:true}).addTo(map).bindTooltip('РКП — радио назорат пункти');
    else centerMarker.setLatLng(ll);
    centerMarker.off('dragend').on('dragend',e=>setCenter(e.target.getLatLng(),false));
    if(zoom) map.setView(ll,Math.max(map.getZoom(),11));
@@ -293,12 +293,9 @@ main.panel-hidden .panel-toggle{left:10px}
    bearingLayers.push({az,km,layer});renderList();$('status').textContent=`${az}° азимут харитага қўшилди.`;
  }
  $('setCenter').onclick=()=>{
-   const lat=parseCoordinate($('lat').value,true),lng=parseCoordinate($('lng').value,false);
-   if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){
-     $('status').textContent='Координаталар нотўғри. Масалан: 40° 46′ 31.57″ N ва 72° 20′ 00.41″ E';
-     return;
-   }
-   setCenter(L.latLng(lat,lng));
+   // РКП координатаси доимий: қўлда координата киритиш талаб қилинмайди.
+   setCenter(RKP_COORDINATES,true);
+   $('status').textContent='РКП белгиланган координатада кўрсатилди.';
  };
 
  let gpsWatchId=null, gpsMarker=null, gpsAccuracy=null, gpsHasInitialFix=false;
@@ -310,7 +307,7 @@ main.panel-hidden .panel-toggle{left:10px}
    lastGpsLatLng=ll;
    if(!gpsHasInitialFix) gpsHasInitialFix=true;
    if(recenter){
-     // GPS жойлашуви РНП координатасини ҳеч қачон ўзгартирмайди.
+     // GPS жойлашуви РКП координатасини ҳеч қачон ўзгартирмайди.
      map.setView(ll,Math.max(map.getZoom(),15),{animate:true});
      gpsMessage(`GPS жойингизга қайтилди · аниқлик тахминан ${Math.round(accuracy)} м.`);
    } else {
@@ -369,11 +366,11 @@ main.panel-hidden .panel-toggle{left:10px}
  $('locate').onclick=startGpsAndReturn;
  $('returnRnp').onclick=()=>{
    if(!center){
-     gpsMessage('Аввал РНП координатасини киритиб, «Марказни ўрнатиш» тугмасини босинг.');
+     gpsMessage('Аввал РКП координатасини киритиб, «Марказни ўрнатиш» тугмасини босинг.');
      return;
    }
    map.setView(center,Math.max(map.getZoom(),15),{animate:true});
-   gpsMessage('Харита бошланғич РНП координатасига қайтарилди.');
+   gpsMessage('Харита бошланғич РКП координатасига қайтарилди.');
  };
  $('stopGps').onclick=()=>stopGps();
  $('addBearing').onclick=addBearing;
