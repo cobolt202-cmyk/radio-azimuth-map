@@ -8,7 +8,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<title>Radio Azimuth Map — v39</title>
+<title>Radio Azimuth Map — v40</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
 :root{--bg:#f4f6f8;--panel:#fff;--ink:#17212b;--muted:#637181;--accent:#1769aa;--line:#e1e6eb}
@@ -94,6 +94,16 @@ aside .hint, aside p.small { display:none !important; }
     <div class="status" id="rkpRelativeBearing" style="margin-top:8px">
       РКПга нисбатан йўналиш: GPS координатаси кутилмоқда.
     </div>
+  </div>
+  <div class="section" id="routeSection">
+    <h2>Юрилган йўл</h2>
+    <div class="row">
+      <button id="startRoute" type="button">Юришни бошлаш</button>
+      <button id="stopRoute" class="secondary" type="button" disabled>Тўхтатиш</button>
+    </div>
+    <div style="font-size:20px;font-weight:700;margin-top:9px" id="routeDistance">0.00 км</div>
+    <div class="status" id="routeStatus">Юриш кузатуви тўхтатилган.</div>
+    <button id="clearRoute" class="danger" type="button" style="margin-top:7px;width:100%">Маршрутни тозалаш</button>
   </div>
   <div class="section">
     <h2>Азимут чизиғи</h2>
@@ -585,6 +595,70 @@ aside .hint, aside p.small { display:none !important; }
    $('status').textContent='РКП белгиланган координатада кўрсатилди.';
  };
 
+ let routeTracking=false, routePoints=[], routeLayer=null, routeDistanceKm=0;
+ const ROUTE_STORAGE_KEY='radioAzimuthMap.route.v1';
+ function routeMessage(message){ $('routeStatus').textContent=message; }
+ function updateRouteDistance(){
+   $('routeDistance').textContent=`${routeDistanceKm.toFixed(2)} км`;
+   $('startRoute').disabled=routeTracking;
+   $('stopRoute').disabled=!routeTracking;
+ }
+ function saveRoute(){
+   try{localStorage.setItem(ROUTE_STORAGE_KEY,JSON.stringify({points:routePoints.map(p=>[p.lat,p.lng]),distance:routeDistanceKm}));}catch(e){console.warn('Маршрутни сақлаб бўлмади:',e);}
+ }
+ function restoreRoute(){
+   try{
+     const saved=JSON.parse(localStorage.getItem(ROUTE_STORAGE_KEY)||'null');
+     if(saved&&Array.isArray(saved.points)&&saved.points.length){
+       routePoints=saved.points.filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])).map(p=>L.latLng(p[0],p[1]));
+       routeDistanceKm=Number(saved.distance)||0;
+       if(routePoints.length){routeLayer=L.polyline(routePoints,{color:'#0878d1',weight:5,opacity:.9,lineCap:'round'}).addTo(map);routeMessage('Охирги маршрут сақланган. Янги юришни бошлаш мумкин.');}
+     }
+   }catch(e){console.warn('Сақланган маршрутни ўқиб бўлмади:',e);}
+   updateRouteDistance();
+ }
+ function addRoutePosition(pos){
+   if(!routeTracking) return;
+   const accuracy=Number(pos.coords.accuracy)||999;
+   if(accuracy>40){routeMessage(`GPS аниқлиги паст (±${Math.round(accuracy)} м). Аниқроқ сигнал кутилмоқда.`);return;}
+   const point=L.latLng(pos.coords.latitude,pos.coords.longitude);
+   const previous=routePoints[routePoints.length-1];
+   if(previous){
+     const meters=map.distance(previous,point);
+     if(meters<5) return; // GPS тебранишини масофага қўшмаслик
+     routeDistanceKm+=meters/1000;
+   }
+   routePoints.push(point);
+   if(!routeLayer) routeLayer=L.polyline(routePoints,{color:'#0878d1',weight:5,opacity:.9,lineCap:'round'}).addTo(map);
+   else routeLayer.setLatLngs(routePoints);
+   updateRouteDistance();
+   routeMessage(`Юриш ёзилмоқда · ${routePoints.length} та GPS нуқтаси`);
+   saveRoute();
+ }
+ function beginRoute(){
+   if(!navigator.geolocation){routeMessage('Қурилма GPS ни қўлламайди.');return;}
+   if(!window.isSecureContext){routeMessage('GPS учун сайт HTTPS орқали очилиши керак.');return;}
+   if(routeLayer){map.removeLayer(routeLayer);routeLayer=null;}
+   routePoints=[];routeDistanceKm=0;routeTracking=true;updateRouteDistance();
+   try{localStorage.removeItem(ROUTE_STORAGE_KEY);}catch(e){}
+   routeMessage('GPS координатаси кутилмоқда…');
+   startGpsAndReturn();
+ }
+ function finishRoute(){
+   routeTracking=false;updateRouteDistance();saveRoute();
+   routeMessage(`Юриш тўхтатилди · умумий масофа ${routeDistanceKm.toFixed(2)} км.`);
+ }
+ $('startRoute').onclick=beginRoute;
+ $('stopRoute').onclick=finishRoute;
+ $('clearRoute').onclick=()=>{
+   routeTracking=false;
+   if(routeLayer){map.removeLayer(routeLayer);routeLayer=null;}
+   routePoints=[];routeDistanceKm=0;
+   try{localStorage.removeItem(ROUTE_STORAGE_KEY);}catch(e){}
+   updateRouteDistance();routeMessage('Маршрут тозаланди.');
+ };
+ restoreRoute();
+
  let gpsWatchId=null, gpsMarker=null, gpsAccuracy=null, gpsHasInitialFix=false, followGps=false;
  let lastGpsLatLng=null, gpsRequestInProgress=false;
  function gpsMessage(message){ $('gpsStatus').textContent=message; }
@@ -638,6 +712,7 @@ aside .hint, aside p.small { display:none !important; }
      gpsAccuracy.setLatLng(ll).setRadius(accuracy);
    }
    if(recenter) map.panTo(ll,{animate:true,duration:.4});
+   addRoutePosition(pos);
  }
  function stopGps(message='GPS кузатуви тўхтатилди.'){
    if(gpsWatchId!==null){navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;}
