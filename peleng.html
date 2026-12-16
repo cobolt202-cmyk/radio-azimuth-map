@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Пеленг кесишуви — Radio Azimuth</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{font-family:Arial,sans-serif;color:#17212b;background:#f3f6f8}*{box-sizing:border-box}html,body{height:100%;width:100%;overflow:hidden}body{margin:0}
+header{display:none}
+#pelengMain{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;background:#e8edf0}
+#map{position:absolute;inset:0;width:100%;height:100%;min-height:0;z-index:1}
+#pelengMain aside{display:block!important;position:absolute;z-index:1100;left:0;top:0;bottom:0;width:330px;max-width:88vw;background:#fff;padding:16px;border-right:1px solid #d7e0e7;overflow:auto;min-width:0;box-shadow:2px 0 8px #0002;transform:translateX(0);transition:transform .22s ease}
+#pelengMain.panel-hidden aside{transform:translateX(-105%)}
+#pelengMain .panel-toggle{position:absolute;z-index:1200;top:10px;left:340px;width:38px;height:38px;padding:0;border-radius:8px;background:#fff;color:#243746;border:1px solid #cbd4dc;box-shadow:0 1px 5px #0003;font-size:20px;line-height:38px;cursor:pointer}
+#pelengMain.panel-hidden .panel-toggle{left:10px}
+section{border:1px solid #dce4ea;border-radius:10px;padding:12px;margin-bottom:12px}h2{font-size:15px;margin:0 0 10px}
+label{display:block;font-size:13px;font-weight:bold;margin:9px 0 5px}input[type=file]{width:100%;font-size:12px}
+input[type=number]{width:100%;padding:8px;border:1px solid #bdcbd5;border-radius:6px}
+button{border:0;border-radius:7px;padding:10px 13px;background:#1769aa;color:white;font-weight:bold;cursor:pointer;width:100%;margin-top:8px}
+button.secondary{background:#e8eef3;color:#18364d}.status{font-size:12px;line-height:1.5;color:#536575;margin-top:8px;white-space:pre-line}
+.legend{font-size:12px;line-height:1.7}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:12px;background:white}th,td{padding:7px;border-bottom:1px solid #e1e7ec;text-align:left}th{background:#eef3f6;position:sticky;top:0}
+.results{max-height:34vh;overflow:auto}.note{font-size:11px;color:#667785;line-height:1.45}
+.gps-live-btn{background:#168a45!important;color:#fff!important}.gps-live-btn.active{background:#b3261e!important}
+.gps-live-status{font-size:12px;line-height:1.45;color:#168a45;margin-top:6px;white-space:pre-line}
+.gps-live-icon{width:34px;height:34px;position:relative}
+.gps-live-icon .ring{position:absolute;left:50%;top:50%;width:14px;height:14px;border:2px solid #19a653;border-radius:50%;transform:translate(-50%,-50%);animation:livePulse 1.8s ease-out infinite}
+.gps-live-icon .ring.r2{animation-delay:.6s}.gps-live-icon .ring.r3{animation-delay:1.2s}
+.gps-live-icon .core{position:absolute;left:50%;top:50%;width:13px;height:13px;border:3px solid white;border-radius:50%;background:#12a84d;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #087b35,0 0 9px #13b957}
+@keyframes livePulse{0%{width:10px;height:10px;opacity:.95}100%{width:34px;height:34px;opacity:0}}
+@media(max-width:800px){
+ html,body{height:100%;overflow:hidden}
+ main{display:grid;grid-template-columns:minmax(0,1fr);height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr)}
+ aside{grid-column:1;grid-row:1;position:relative;width:auto;max-height:42vh;min-height:0;border-right:0;border-bottom:1px solid #d7e0e7;padding:16px;overflow:auto;box-shadow:none}
+ #map{position:relative;inset:auto;grid-column:1;grid-row:2;width:100%;height:100%;min-height:0}
+ .panel-toggle{left:10px;top:10px}
+ main.panel-hidden{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ main.panel-hidden aside{display:none}
+ main.panel-hidden #map{grid-column:1;grid-row:1;height:100%;min-height:0}
+ .results{max-height:35vh}
+}
+ .filtergrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filtergrid label{margin:4px 0}.filtergrid input{width:100%;padding:7px;border:1px solid #bdcbd5;border-radius:6px}.pill{display:inline-block;padding:2px 7px;border-radius:12px;background:#eef3f6;font-size:11px}
+</style></head>
+<body>
+
+<main id="pelengMain">
+<button id="pelengPanelToggle" class="panel-toggle" type="button" aria-label="Панелни яшириш ёки кўрсатиш" title="Панелни яшириш">×</button>
+<aside>
+<section>
+<label>РКП</label><input id="rkpFile" type="file" accept=".xlsx,.xls,.csv">
+<label>Мобил станция</label><input id="mobFile" type="file" accept=".xlsx,.xls,.csv">
+<label>РКП координатаси</label>
+<div class="status" id="rkpCoordsDisplay">40° 46′ 32.00″ N, 72° 20′ 01.00″ E</div>
+<label>Мобил станция координатаси</label>
+<div class="status" id="mobileCoordsDisplay">Excel файл юклангандан кейин кўринади.</div>
+<button id="myLocationBtn" class="gps-live-btn" type="button">◎ Менинг жойлашувим</button>
+<div id="gpsLiveStatus" class="gps-live-status">GPS кузатуви ўчирилган.</div>
+<label>Пеленг чизиғи узунлиги (км)</label><input id="lengthKm" type="number" min="1" max="100" value="30">
+<button id="run">Файлларни таҳлил қилиш ва харитага чизиш</button>
+<div id="status" class="status">Иккала файлни танланг. Маълумотлар браузер ичида ишланади.</div>
+</section>
+<section><h2>Фильтр ва натижалар</h2>
+<label>Частотани танланг</label><select id="freqSelect" style="width:100%;padding:9px;border:1px solid #bdcbd5;border-radius:6px"><option value="">Аввал файлларни юкланг</option></select>
+<label>Кўрсатиш усули</label><select id="mode" style="width:100%;padding:9px;border:1px solid #bdcbd5;border-radius:6px"><option value="best">Энг ишончли кесишув</option><option value="all">Барча кесишувлар</option></select>
+<div class="filtergrid">
+ <div><label>Минимум РКП сигнал</label><input id="minSignal" type="number" value="0" step="1"></div>
+ <div><label>Минимум мобил Quality</label><input id="minQuality" type="number" value="0" step="1"></div>
+ <div><label>Минимум кесишув бурчаги °</label><input id="minAngle" type="number" value="10" min="0" max="90" step="1"></div>
+ <div><label>Максимум масофа км</label><input id="maxDistance" type="number" value="100" min="1" max="500"></div>
+</div>
+
+<button class="secondary" id="applyFilters">Фильтрларни қўллаш</button>
+<div id="summary" class="status">Ҳали таҳлил қилинмаган.</div><div class="results"><table id="resultTable"><thead><tr><th>Частота</th><th>РКП°</th><th>Мобил°</th><th>Км</th><th>Координата</th></tr></thead><tbody></tbody></table></div></section>
+
+</aside>
+<div id="map"></div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<script>
+const RKP={lat:40.775555556,lon:72.333611111};
+const map=L.map('map').setView([RKP.lat,RKP.lon],12);
+const pelengMain=document.getElementById('pelengMain');
+const pelengToggle=document.getElementById('pelengPanelToggle');
+let pelengPanelOpen=true;
+function refreshPelengMap(){
+ requestAnimationFrame(()=>map.invalidateSize({pan:false}));
+ setTimeout(()=>map.invalidateSize({pan:false}),120);
+ setTimeout(()=>map.invalidateSize({pan:false}),350);
+ setTimeout(()=>map.invalidateSize({pan:false}),700);
+}
+function setPelengPanel(open){
+ pelengPanelOpen=!!open;
+ pelengMain.classList.toggle('panel-hidden',!pelengPanelOpen);
+ pelengToggle.textContent=pelengPanelOpen?'×':'☰';
+ pelengToggle.title=pelengPanelOpen?'Маълумот панелини яшириш':'Маълумот панелини кўрсатиш';
+ pelengToggle.setAttribute('aria-label',pelengToggle.title);
+ refreshPelengMap();
+}
+pelengToggle.addEventListener('click',()=>setPelengPanel(!pelengPanelOpen));
+setPelengPanel(true);
+window.addEventListener('resize',refreshPelengMap);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+let layers=L.layerGroup().addTo(map);
+// GPS белгиси таҳлил чизиқларидан алоҳида қатламда сақланади.
+const gpsLayer=L.layerGroup().addTo(map);
+const $=id=>document.getElementById(id);
+let gpsWatchId=null,gpsMarker=null,gpsAccuracy=null,lastGpsFix=null,gpsFollow=true;
+const gpsIcon=L.divIcon({className:'',html:'<div class=\"gps-live-icon\"><span class=\"ring\"></span><span class=\"ring r2\"></span><span class=\"ring r3\"></span><span class=\"core\"></span></div>',iconSize:[34,34],iconAnchor:[17,17]});
+function stopGpsWatch(message='GPS кузатуви тўхтатилди.'){if(gpsWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;gpsFollow=false;$('myLocationBtn').classList.remove('active');$('myLocationBtn').textContent='◎ Менинг жойлашувим';$('gpsLiveStatus').textContent=message;}
+function updateMyLocation(pos){const lat=pos.coords.latitude,lon=pos.coords.longitude,acc=Math.max(5,Number(pos.coords.accuracy)||20),ll=[lat,lon];lastGpsFix={lat,lon,accuracy:acc};if(!gpsMarker){gpsMarker=L.marker(ll,{icon:gpsIcon,zIndexOffset:2000,keyboard:false}).bindPopup('Менинг жойлашувим').addTo(gpsLayer);gpsAccuracy=L.circle(ll,{radius:acc,color:'#16a34a',weight:1,opacity:.65,fillColor:'#22c55e',fillOpacity:.10}).addTo(gpsLayer);map.setView(ll,Math.max(map.getZoom(),14));}else{gpsMarker.setLatLng(ll);gpsAccuracy.setLatLng(ll).setRadius(acc);if(gpsFollow)map.panTo(ll,{animate:true,duration:.35});} $('gpsLiveStatus').textContent=`GPS фаол · Аниқлик: ±${Math.round(acc)} м\n${lat.toFixed(6)}, ${lon.toFixed(6)}`;}
+$('myLocationBtn').addEventListener('click',()=>{if(gpsWatchId!==null){stopGpsWatch();return;}if(!navigator.geolocation){$('gpsLiveStatus').textContent='Бу браузер GPS жойлашувини қўлламайди.';return;}if(!window.isSecureContext&&location.hostname!=='localhost'){$('gpsLiveStatus').textContent='GPS учун саҳифани HTTPS ёки localhost орқали очинг. file:// режимида GPS чекланган бўлиши мумкин.';return;}gpsFollow=true;$('myLocationBtn').classList.add('active');$('myLocationBtn').textContent='■ Кузатувни тўхтатиш';$('gpsLiveStatus').textContent='GPS сигнали кутилмоқда…';gpsWatchId=navigator.geolocation.watchPosition(updateMyLocation,err=>{const msg=err.code===1?'GPS рухсати берилмаган. Браузерда жойлашувга рухсат беринг.':err.code===2?'GPS жойлашуви аниқланмади. Очиқ жойда қайта уриниб кўринг.':'GPS жавоби кечикди. Сигнални текширинг.';$('gpsLiveStatus').textContent=msg;},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});});
+window.addEventListener('beforeunload',()=>{if(gpsWatchId!==null)navigator.geolocation.clearWatch(gpsWatchId);});
+function normFreq(v){if(v===null||v===undefined)return null;let s=String(v).trim().replace(',','.');let n=Number(s);return Number.isFinite(n)&&n>0?n:null}
+function nums(v){if(v===null||v===undefined)return [];let parts=String(v).split(/\r?\n|[;|]/).map(x=>x.trim().replace(',','.'));let out=[];for(const x of parts){if(!x||/yo.?q|нет|n\/a|^-$|^$/i.test(x))continue;let m=x.match(/-?\d{1,3}(?:\.\d+)?/);if(m){let n=Number(m[0]);if(n>=0&&n<360)out.push(n)}}return out}
+function dms(v){if(v===null||v===undefined)return null;let s=String(v).trim();let m=s.match(/(\d{2,3})\D+(\d{1,2})\D+([\d.,]+)\D*([NSEW])/i);if(!m)return null;let val=+m[1]+(+m[2])/60+parseFloat(m[3].replace(',','.'))/3600;return /S|W/i.test(m[4])?-val:val}
+function readWorkbook(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=e=>{try{res(XLSX.read(e.target.result,{type:'array',cellDates:true}))}catch(err){rej(err)}};fr.onerror=rej;fr.readAsArrayBuffer(file)})}
+function rkpRead(wb){
+ let out=[];
+ for(const sn of wb.SheetNames){
+  const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null,raw:true});
+  // РКП файлида: C устуни — частота (индекс 2), F устуни — пеленг (индекс 5).
+  for(let i=2;i<a.length;i++){
+   const row=a[i]||[];
+   let f=normFreq(row[2]);
+   if(f===null) continue;
+   for(const b of nums(row[5])) out.push({
+    freq:f,bearing:b,score:Number(String(row[4]??'').replace(',','.'))||0,
+    callsign:row[3]??'', content:row[9]??'', organization:row[18]??'',
+    sheet:sn,row:i+1
+   });
+  }
+ }
+ return out;
+}
+function mobRead(wb){
+ let out=[],origin=null;
+ // Автоматик файл: B — частота, D — Bearing, E — Quality, F — Level,
+ // G — долгота, H — широта. Биринчи варақда сарлавҳалар 3–5-қаторларда.
+ for(const sn of wb.SheetNames){
+  const a=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null,raw:true});
+  for(let i=5;i<a.length;i++){
+   const row=a[i]||[];
+   const f=normFreq(row[1]), b=Number(String(row[3]??'').replace(',','.'));
+   if(f===null||!Number.isFinite(b)||b<0||b>=360) continue;
+   const lon=dms(row[6]),lat=dms(row[7]);
+   if(lat!==null&&lon!==null&&!origin) origin={lat,lon};
+   out.push({freq:f,bearing:b,score:Number(String(row[4]??'').replace(',','.'))||0,level:Number(String(row[5]??'').replace(',','.'))||-999,row:i+1});
+  }
+ }
+ return {out,origin};
+}
+function esc(v){return String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function destination(lat,lon,bearing,km){const R=6371,br=bearing*Math.PI/180,d=km/R,p1=lat*Math.PI/180,l1=lon*Math.PI/180;let p2=Math.asin(Math.sin(p1)*Math.cos(d)+Math.cos(p1)*Math.sin(d)*Math.cos(br));let l2=l1+Math.atan2(Math.sin(br)*Math.sin(d)*Math.cos(p1),Math.cos(d)-Math.sin(p1)*Math.sin(p2));return [p2*180/Math.PI,((l2*180/Math.PI+540)%360)-180]}
+function intersect(o1,b1,o2,b2){const lat0=(o1.lat+o2.lat)/2*Math.PI/180, kx=111.32*Math.cos(lat0), ky=110.574;
+ const p={x:o1.lon*kx,y:o1.lat*ky},q={x:o2.lon*kx,y:o2.lat*ky};
+ const v={x:Math.sin(b1*Math.PI/180),y:Math.cos(b1*Math.PI/180)},w={x:Math.sin(b2*Math.PI/180),y:Math.cos(b2*Math.PI/180)};
+ const cross=(a,b)=>a.x*b.y-a.y*b.x, qp={x:q.x-p.x,y:q.y-p.y},den=cross(v,w);if(Math.abs(den)<1e-8)return null;
+ const t=cross(qp,w)/den,u=cross(qp,v)/den;if(t<0||u<0)return null;
+ const x=p.x+t*v.x,y=p.y+t*v.y;return {lat:y/ky,lon:x/kx,dist:t}}
+function clear(){layers.clearLayers();$('resultTable').querySelector('tbody').innerHTML=''}
+function addLine(origin,b,color,km,popup){let end=destination(origin.lat,origin.lon,b,km);return L.polyline([[origin.lat,origin.lon],end],{color,weight:2,opacity:.75}).bindPopup(popup).addTo(layers)}
+let DATA=null;
+function crossingAngle(a,b){let d=Math.abs(((a-b)%360+360)%360);if(d>180)d=360-d;return Math.min(d,180-d)}
+function confidence(angle){if(angle<15)return {label:'Паст',color:'#d62828',rank:1};if(angle<30)return {label:'Ўрта',color:'#e09b20',rank:2};return {label:'Яхши',color:'#159447',rank:3}}
+function renderSelected(){
+ if(!DATA)return;clear();
+ const selected=$('freqSelect').value;if(!selected){$('summary').textContent='Частотани ёки «Барча частоталар»ни танланг.';return}
+ const length=DATA.length,mode=$('mode').value,minS=Number($('minSignal').value)||0,minQ=Number($('minQuality').value)||0,minA=Math.max(0,Number($('minAngle').value)||0),maxD=Number($('maxDistance').value)||100;
+ const freqs=selected==='__ALL__'?[...new Set(DATA.rb.map(x=>x.freq.toFixed(3)))].filter(f=>DATA.mob.out.some(x=>x.freq.toFixed(3)===f)).sort((a,b)=>Number(a)-Number(b)):[selected];
+ L.circleMarker([RKP.lat,RKP.lon],{radius:7,color:'#d62828',fillOpacity:1}).bindPopup('РКП<br>40.7755556, 72.3336111').addTo(layers);
+ L.circleMarker([DATA.mob.origin.lat,DATA.mob.origin.lon],{radius:7,color:'#1769aa',fillOpacity:1}).bindPopup('Мобил станция<br>'+DATA.mob.origin.lat.toFixed(6)+', '+DATA.mob.origin.lon.toFixed(6)).addTo(layers);
+ let count=0,redDrawn=new Set(),blueDrawn=new Set(),redLayers=new Map(),blueLayers=new Map();
+ const tbody=$('resultTable').querySelector('tbody'),bounds=[[RKP.lat,RKP.lon],[DATA.mob.origin.lat,DATA.mob.origin.lon]];
+ for(const fs of freqs){
+  const r=DATA.rb.filter(x=>x.freq.toFixed(3)===fs&&x.score>=minS),m=DATA.mob.out.filter(x=>x.freq.toFixed(3)===fs&&x.score>=minQ);
+  let valid=[];
+  for(const x of r)for(const y of m){const z=intersect(RKP,x.bearing,DATA.mob.origin,y.bearing);if(!z||z.dist>maxD)continue;const angle=crossingAngle(x.bearing,y.bearing);if(angle<minA)continue;const conf=confidence(angle);valid.push({x,y,z,angle,conf,rank:conf.rank*1000+angle+Number(x.score||0)+Number(y.score||0)})}
+  if(mode==='best'&&valid.length){valid.sort((a,b)=>b.rank-a.rank);valid=[valid[0]]}
+  for(const pair of valid){
+   const rk=fs+'|'+pair.x.row+'|'+pair.x.bearing,mk=fs+'|'+pair.y.row+'|'+pair.y.bearing;
+   if(!redDrawn.has(rk)){redDrawn.add(rk);redLayers.set(rk,addLine(RKP,pair.x.bearing,'#d62828',length,`РКП · ${fs} MHz · ${pair.x.bearing}° · ${pair.x.sheet||''} · ${pair.x.row}-қатор`))}
+   if(!blueDrawn.has(mk)){blueDrawn.add(mk);blueLayers.set(mk,addLine(DATA.mob.origin,pair.y.bearing,'#1769aa',length,`Мобил · ${fs} MHz · ${pair.y.bearing}° · Quality ${pair.y.score}`))}
+   count++;const z=pair.z,ll=[z.lat,z.lon];bounds.push(ll);
+   L.circleMarker(ll,{radius:6,color:pair.conf.color,fillColor:pair.conf.color,fillOpacity:.95,weight:2}).bindPopup(
+    `<b>${fs} MHz</b><hr style="margin:5px 0"><b>Ишонч баҳоси: ${pair.conf.label}</b><br>Кесишув бурчаги: ${pair.angle.toFixed(1)}°<hr style="margin:5px 0">
+    <b>РКП файли:</b><br>Чақириқ сигнали (D): ${esc(pair.x.callsign)}<br>Эшитилган мазмуни (J): ${esc(pair.x.content)}<br>Эгалик қилувчи ташкилот (S): ${esc(pair.x.organization)}<hr style="margin:5px 0">
+    РКП пеленги: ${pair.x.bearing}°<br>Мобил пеленги: ${pair.y.bearing}°<br>РКП сигнал: ${pair.x.score}<br>Мобил Quality: ${pair.y.score}<br>РКПдан: ${z.dist.toFixed(2)} км<br>${z.lat.toFixed(6)}, ${z.lon.toFixed(6)}`
+   ).addTo(layers);
+   let tr=document.createElement('tr');
+   [fs+' MHz',pair.x.bearing+'°',pair.y.bearing+'°',z.dist.toFixed(2),z.lat.toFixed(6)+', '+z.lon.toFixed(6)].forEach(v=>{let td=document.createElement('td');td.textContent=v;tr.appendChild(td)});
+   tr.style.cursor='pointer';tr.title='Босинг — харитада ушбу пеленг чизиқларини ажратиб кўрсатиш';
+   tr.addEventListener('click',()=>{
+    tbody.querySelectorAll('tr').forEach(row=>{row.style.background='';row.style.fontWeight=''});
+    tr.style.background='#fff2b3';tr.style.fontWeight='700';
+    for(const line of [...redLayers.values(),...blueLayers.values()])line.setStyle({weight:2,opacity:.35});
+    const rl=redLayers.get(rk),bl=blueLayers.get(mk);
+    if(rl)rl.setStyle({weight:5,opacity:1,color:'#ff2020'}).bringToFront();
+    if(bl)bl.setStyle({weight:5,opacity:1,color:'#00a6ff'}).bringToFront();
+    const selectedBounds=[[RKP.lat,RKP.lon],[DATA.mob.origin.lat,DATA.mob.origin.lon],ll];
+    map.fitBounds(selectedBounds,{padding:[35,35],maxZoom:13});
+    if(rl)rl.openPopup();else if(bl)bl.openPopup();
+   });
+   tbody.appendChild(tr);
+  }
+ }
+ $('summary').textContent=`${selected==='__ALL__'?'Барча частоталар':selected+' MHz'}\nКесишувлар: ${count}\nРКП чизиқлари: ${redDrawn.size} · мобил чизиқлари: ${blueDrawn.size}\nИшонч баҳоси: бурчак <15° — паст, 15–30° — ўрта, 30° дан юқори — яхши.\nФильтрлар: РКП ≥${minS}, Quality ≥${minQ}, бурчак ≥${minA}°, масофа ≤${maxD} км.\nРежим: ${mode==='best'?'ҳар частотада энг ишончли кесишув':'барча мос кесишувлар'}`;
+ if(bounds.length>2)map.fitBounds(bounds,{padding:[25,25]});else map.fitBounds([[RKP.lat,RKP.lon],[DATA.mob.origin.lat,DATA.mob.origin.lon]],{padding:[25,25]});
+}
+$('freqSelect').onchange=renderSelected;$('mode').onchange=renderSelected;$('applyFilters').onclick=renderSelected;
+$('run').onclick=async()=>{try{clear();$('status').textContent='Файллар ўқилмоқда...';const rf=$('rkpFile').files[0],mf=$('mobFile').files[0];if(!rf||!mf){$('status').textContent='Илтимос, иккала Excel файлини танланг.';return}
+const [rw,mw]=await Promise.all([readWorkbook(rf),readWorkbook(mf)]);const rb=rkpRead(rw),mob=mobRead(mw);if(!mob.origin)throw Error('Мобил файлдан GPS координатаси топилмади.');
+const freqs=[...new Set(rb.map(x=>x.freq.toFixed(3)))].filter(k=>mob.out.some(x=>x.freq.toFixed(3)===k)).sort((a,b)=>Number(a)-Number(b));
+if(!freqs.length)throw Error(`Умумий частота топилмади. РКПдан ${rb.length} та пеленг, мобил файлдан ${mob.out.length} та Bearing ўқилди. РКП: C/F устунлари, мобил: B/D устунлари текширилсин.`);
+DATA={rb,mob,length:Math.max(1,Math.min(100,Number($('lengthKm').value)||30))};
+$('mobileCoordsDisplay').textContent=`${mob.origin.lat.toFixed(6)}, ${mob.origin.lon.toFixed(6)}`;
+$('freqSelect').innerHTML='<option value="">— Частотани танланг —</option><option value="__ALL__">Барча частоталар</option>'+freqs.map(f=>`<option value="${f}">${f} MHz</option>`).join('');
+$('freqSelect').value='__ALL__';$('status').textContent=`Таҳлил тайёр. ${freqs.length} та умумий частота топилди. Рўйхатдан кераклисини танланг.`;renderSelected();
+}catch(e){$('status').textContent='Хатолик: '+e.message}}
+</script></body></html>
